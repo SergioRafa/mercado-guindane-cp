@@ -1,0 +1,21 @@
+﻿HELP.md
+target/
+.mvn/wrapper/maven-wrapper.jar
+!gradle-wrapper.jar
+.gradle
+build/
+!gradle-wrapper.properties
+!gradlew
+!gradlew.bat
+
+### IntelliJ IDEA
+.idea/
+*.iml
+*.iws
+*.ipr
+
+### OS / Secrets
+.DS_Store
+Thumbs.db
+.env
+*.local
