@@ -4,6 +4,7 @@ import com.claudiaguindanne.minimercado.dto.ItemVendaRequestDTO;
 import com.claudiaguindanne.minimercado.dto.VendaRequestDTO;
 import com.claudiaguindanne.minimercado.dto.VendaResponseDTO;
 import com.claudiaguindanne.minimercado.exception.EstoqueInsuficienteException;
+import com.claudiaguindanne.minimercado.exception.RecursoNaoEncontradoException;
 import com.claudiaguindanne.minimercado.model.ItemPedido;
 import com.claudiaguindanne.minimercado.model.Pedido;
 import com.claudiaguindanne.minimercado.model.Produto;
@@ -29,11 +30,21 @@ public class VendaService {
 
     @Transactional
     public VendaResponseDTO registrarVenda(VendaRequestDTO request) {
+        if (request == null || request.itens() == null || request.itens().isEmpty()) {
+            throw new IllegalArgumentException("A venda deve conter ao menos um item."); // Protege contra lista nula/vazia
+        }
+
         Pedido pedido = new Pedido(request.clienteNome());
 
         for (ItemVendaRequestDTO itemReq : request.itens()) {
+            if (itemReq.quantidade() == null || itemReq.quantidade() <= 0) {
+                throw new IllegalArgumentException("Quantidade deve ser maior que zero."); // Valida quantidade na camada de serviço
+            }
+
             Produto produto = produtoRepository.findById(itemReq.produtoId())
-                    .orElseThrow(() -> new IllegalArgumentException("Produto nao encontrado: ID " + itemReq.produtoId()));
+                    .orElseThrow(() -> new RecursoNaoEncontradoException(
+                            "Produto nao encontrado: ID " + itemReq.produtoId()
+                    ));
 
             int estoqueAtual = produto.getQuantidadeEstoque() != null ? produto.getQuantidadeEstoque() : 0;
             if (estoqueAtual < itemReq.quantidade()) {
@@ -43,7 +54,6 @@ public class VendaService {
             }
 
             produto.setQuantidadeEstoque(estoqueAtual - itemReq.quantidade());
-            produtoRepository.save(produto);
 
             ItemPedido itemPedido = new ItemPedido(produto, itemReq.quantidade(), produto.getPrecoVenda());
             pedido.adicionarItem(itemPedido);
@@ -69,7 +79,7 @@ public class VendaService {
     @Transactional
     public VendaResponseDTO cancelarVenda(Long id) {
         Pedido pedido = pedidoRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Pedido nao encontrado: ID " + id));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Pedido nao encontrado: ID " + id));
 
         if (pedido.getStatus() == StatusPedido.CANCELADA) {
             throw new IllegalArgumentException("Este pedido ja foi cancelado.");
@@ -78,8 +88,8 @@ public class VendaService {
         for (ItemPedido item : pedido.getItens()) {
             Produto produto = item.getProduto();
             int atual = produto.getQuantidadeEstoque() != null ? produto.getQuantidadeEstoque() : 0;
-            produto.setQuantidadeEstoque(atual + item.getQuantidade());
-            produtoRepository.save(produto);
+            int quantidadeItem = item.getQuantidade() != null ? item.getQuantidade() : 0;
+            produto.setQuantidadeEstoque(atual + quantidadeItem); // Evita NPE se quantidade for nula
         }
 
         pedido.setStatus(StatusPedido.CANCELADA);

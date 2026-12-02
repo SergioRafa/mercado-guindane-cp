@@ -9,7 +9,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/vendas")
@@ -22,13 +21,9 @@ public class VendaController {
     }
 
     @PostMapping
-    public ResponseEntity<?> registrarVenda(@RequestBody @Valid VendaRequestDTO request) {
-        try {
-            VendaResponseDTO venda = vendaService.registrarVenda(request);
-            return ResponseEntity.status(HttpStatus.CREATED).body(venda);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("erro", e.getMessage()));
-        }
+    public ResponseEntity<VendaResponseDTO> registrarVenda(@RequestBody @Valid VendaRequestDTO request) {
+        VendaResponseDTO venda = vendaService.registrarVenda(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(venda);
     }
 
     @GetMapping
@@ -44,11 +39,7 @@ public class VendaController {
     }
 
     @PatchMapping("/{id}/cancelar")
-    public ResponseEntity<?> cancelarVenda(@PathVariable Long id) {
-        try {
-            return ResponseEntity.ok(vendaService.cancelarVenda(id));
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("erro", e.getMessage()));
-        }
+    public ResponseEntity<VendaResponseDTO> cancelarVenda(@PathVariable Long id) {
+        return ResponseEntity.ok(vendaService.cancelarVenda(id));
     }
 }

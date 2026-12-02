@@ -44,14 +44,15 @@ public class Produto {
     public Produto(String nome, String categoria, BigDecimal precoCusto, BigDecimal precoVenda, Integer quantidadeEstoque) {
         this.nome = nome;
         this.categoria = categoria;
-        this.precoCusto = precoCusto != null ? precoCusto.setScale(2, RoundingMode.HALF_UP) : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-        this.precoVenda = precoVenda != null ? precoVenda.setScale(2, RoundingMode.HALF_UP) : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-        this.quantidadeEstoque = quantidadeEstoque;
+        this.precoCusto = normalizarMoeda(precoCusto);
+        this.precoVenda = normalizarMoeda(precoVenda);
+        // Garante valor inicial consistente mesmo se passado null em testes/chamadas diretas
+        this.quantidadeEstoque = (quantidadeEstoque != null && quantidadeEstoque >= 0) ? quantidadeEstoque : 0;
     }
 
     public BigDecimal getMargemLucroPercentual() {
         if (precoVenda == null || precoCusto == null || precoVenda.compareTo(BigDecimal.ZERO) == 0) {
-            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+            return normalizarMoeda(BigDecimal.ZERO);
         }
         return precoVenda.subtract(precoCusto)
                 .divide(precoVenda, 4, RoundingMode.HALF_UP)
@@ -61,25 +62,38 @@ public class Produto {
 
     public BigDecimal getValorTotalEstoque() {
         if (precoVenda == null || quantidadeEstoque == null) {
-            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+            return normalizarMoeda(BigDecimal.ZERO);
         }
-        return precoVenda.multiply(BigDecimal.valueOf(quantidadeEstoque)).setScale(2, RoundingMode.HALF_UP);
+        return precoVenda.multiply(BigDecimal.valueOf(quantidadeEstoque))
+                .setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private BigDecimal normalizarMoeda(BigDecimal valor) {
+        BigDecimal base = (valor != null) ? valor : BigDecimal.ZERO;
+        return base.setScale(2, RoundingMode.HALF_UP);
     }
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
+
     public String getNome() { return nome; }
     public void setNome(String nome) { this.nome = nome; }
+
     public String getCategoria() { return categoria; }
     public void setCategoria(String categoria) { this.categoria = categoria; }
+
     public BigDecimal getPrecoCusto() { return precoCusto; }
     public void setPrecoCusto(BigDecimal precoCusto) {
-        this.precoCusto = precoCusto != null ? precoCusto.setScale(2, RoundingMode.HALF_UP) : null;
+        this.precoCusto = precoCusto != null ? normalizarMoeda(precoCusto) : null;
     }
+
     public BigDecimal getPrecoVenda() { return precoVenda; }
     public void setPrecoVenda(BigDecimal precoVenda) {
-        this.precoVenda = precoVenda != null ? precoVenda.setScale(2, RoundingMode.HALF_UP) : null;
+        this.precoVenda = precoVenda != null ? normalizarMoeda(precoVenda) : null;
     }
+
     public Integer getQuantidadeEstoque() { return quantidadeEstoque; }
-    public void setQuantidadeEstoque(Integer quantidadeEstoque) { this.quantidadeEstoque = quantidadeEstoque; }
+    public void setQuantidadeEstoque(Integer quantidadeEstoque) {
+        this.quantidadeEstoque = quantidadeEstoque;
+    }
 }

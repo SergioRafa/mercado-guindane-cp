@@ -47,7 +47,7 @@ public class ProdutoController {
     }
 
     @GetMapping("/valor-por-categoria")
-    public ResponseEntity<Map<String, BigDecimal>> calcularValorPorCategoria() {
+    public ResponseEntity> calcularValorPorCategoria() {
         return ResponseEntity.ok(produtoService.calcularValorPorCategoria());
     }
 
@@ -57,7 +57,7 @@ public class ProdutoController {
     }
 
     @GetMapping("/financeiro/resumo")
-    public ResponseEntity<Map<String, BigDecimal>> obterResumoFinanceiro() {
+    public ResponseEntity> obterResumoFinanceiro() {
         return ResponseEntity.ok(produtoService.obterResumoFinanceiro());
     }
 

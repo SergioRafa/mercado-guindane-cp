@@ -1,141 +1,109 @@
 package com.claudiaguindanne.minimercado.exception;
 
+import com.claudiaguindanne.minimercado.dto.ApiErrorResponseDTO;
 import jakarta.servlet.http.HttpServletRequest;
-import java.time.Instant;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.server.ResponseStatusException;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    @ExceptionHandler(RecursoNaoEncontradoException.class)
-    public ResponseEntity<Map<String, Object>> handleRecursoNaoEncontrado(
-            RecursoNaoEncontradoException ex,
-            HttpServletRequest request
-    ) {
-        return buildResponse(
-                HttpStatus.NOT_FOUND,
-                "Recurso nao encontrado",
-                ex.getMessage(),
-                request.getRequestURI(),
-                null
-        );
-    }
-
-    @ExceptionHandler(EstoqueInsuficienteException.class)
-    public ResponseEntity<Map<String, Object>> handleEstoqueInsuficiente(
-            EstoqueInsuficienteException ex,
-            HttpServletRequest request
-    ) {
-        return buildResponse(
-                HttpStatus.BAD_REQUEST,
-                "Estoque insuficiente",
-                ex.getMessage(),
-                request.getRequestURI(),
-                null
-        );
-    }
-
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<Map<String, Object>> handleValidation(
+    public ResponseEntity<ApiErrorResponseDTO> handleValidation(
             MethodArgumentNotValidException ex,
             HttpServletRequest request
     ) {
-        Map<String, String> campos = new LinkedHashMap<>();
-        List<FieldError> fieldErrors = ex.getBindingResult().getFieldErrors();
-        for (FieldError err : fieldErrors) {
-            campos.put(err.getField(), err.getDefaultMessage() != null ? err.getDefaultMessage() : "Valor invalido");
+        Map<String, String> errosCampos = new LinkedHashMap<>();
+        for (FieldError fieldError : ex.getBindingResult().getFieldErrors()) {
+            errosCampos.putIfAbsent(fieldError.getField(), fieldError.getDefaultMessage());
         }
 
-        return buildResponse(
-                HttpStatus.BAD_REQUEST,
+        ApiErrorResponseDTO body = ApiErrorResponseDTO.comCampos(
+                HttpStatus.BAD_REQUEST.value(),
                 "Erro de validacao",
-                campos.toString(),
+                "Um ou mais campos estao invalidos.",
                 request.getRequestURI(),
-                campos
+                errosCampos
         );
+        return ResponseEntity.badRequest().body(body);
     }
 
-    @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<Map<String, Object>> handleIllegalArgument(
-            IllegalArgumentException ex,
+    @ExceptionHandler({IllegalArgumentException.class, EstoqueInsuficienteException.class})
+    public ResponseEntity<ApiErrorResponseDTO> handleBadRequest(
+            RuntimeException ex,
             HttpServletRequest request
     ) {
-        return buildResponse(
-                HttpStatus.BAD_REQUEST,
+        ApiErrorResponseDTO body = ApiErrorResponseDTO.of(
+                HttpStatus.BAD_REQUEST.value(),
                 "Requisicao invalida",
                 ex.getMessage(),
-                request.getRequestURI(),
-                null
+                request.getRequestURI()
         );
+        return ResponseEntity.badRequest().body(body);
     }
 
-    @ExceptionHandler(DataIntegrityViolationException.class)
-    public ResponseEntity<Map<String, Object>> handleDataIntegrity(
-            DataIntegrityViolationException ex,
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiErrorResponseDTO> handleUnreadableMessage(
+            HttpMessageNotReadableException ex,
             HttpServletRequest request
     ) {
-        return buildResponse(
-                HttpStatus.CONFLICT,
-                "Conflito de integridade",
-                "Conflito de integridade de dados (verifique registros vinculados ou campos unicos).",
-                request.getRequestURI(),
-                null
+        ApiErrorResponseDTO body = ApiErrorResponseDTO.of(
+                HttpStatus.BAD_REQUEST.value(),
+                "JSON malformado",
+                "Nao foi possivel ler o corpo da requisicao. Verifique os tipos e formatos enviados.",
+                request.getRequestURI()
         );
+        return ResponseEntity.badRequest().body(body);
     }
 
-    @ExceptionHandler(ResponseStatusException.class)
-    public ResponseEntity<Map<String, Object>> handleResponseStatus(
-            ResponseStatusException ex,
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ApiErrorResponseDTO> handleAuthentication(
+            AuthenticationException ex,
             HttpServletRequest request
     ) {
-        HttpStatus status = HttpStatus.resolve(ex.getStatusCode().value());
-        if (status == null) {
-            status = HttpStatus.INTERNAL_SERVER_ERROR;
-        }
-        String msg = ex.getReason() != null ? ex.getReason() : status.getReasonPhrase();
-        return buildResponse(status, status.getReasonPhrase(), msg, request.getRequestURI(), null);
+        ApiErrorResponseDTO body = ApiErrorResponseDTO.of(
+                HttpStatus.UNAUTHORIZED.value(),
+                "Nao autenticado",
+                "Credenciais invalidas ou token ausente/expirado.",
+                request.getRequestURI()
+        );
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(body);
     }
 
-    @ExceptionHandler(Exception.class)
-    public ResponseEntity<Map<String, Object>> handleGeneric(
-            Exception ex,
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiErrorResponseDTO> handleAccessDenied(
+            AccessDeniedException ex,
             HttpServletRequest request
     ) {
-        return buildResponse(
-                HttpStatus.INTERNAL_SERVER_ERROR,
-                "Erro interno no servidor",
-                "Erro interno inesperado no servidor.",
-                request.getRequestURI(),
-                null
+        ApiErrorResponseDTO body = ApiErrorResponseDTO.of(
+                HttpStatus.FORBIDDEN.value(),
+                "Acesso negado",
+                "Voce nao tem permissao para acessar este recurso.",
+                request.getRequestURI()
         );
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(body);
     }
-
-    private ResponseEntity<Map<String, Object>> buildResponse(
-            HttpStatus status,
-            String erro,
-            String mensagem,
-            String caminho,
-            Map<String, String> campos
+    @ExceptionHandler(RecursoNaoEncontradoException.class)
+    public ResponseEntity<ApiErrorResponseDTO> handleNotFound(
+            RecursoNaoEncontradoException ex,
+            HttpServletRequest request
     ) {
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("timestamp", Instant.now().toString());
-        body.put("status", status.value());
-        body.put("erro", erro);
-        body.put("mensagem", mensagem);
-        body.put("caminho", caminho);
-        if (campos != null && !campos.isEmpty()) {
-            body.put("campos", campos);
-        }
-        return ResponseEntity.status(status).body(body);
+        ApiErrorResponseDTO body = ApiErrorResponseDTO.of(
+                HttpStatus.NOT_FOUND.value(),
+                "Recurso nao encontrado",
+                ex.getMessage(),
+                request.getRequestURI()
+        );
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
     }
 }
