@@ -34,7 +34,7 @@ public class VendaService {
             throw new IllegalArgumentException("A venda deve conter ao menos um item."); // Protege contra lista nula/vazia
         }
 
-        Pedido pedido = new Pedido(request.clienteNome());
+        Pedido pedido = new Pedido(request.clienteNome(), StatusPedido.CONCLUIDA);
 
         for (ItemVendaRequestDTO itemReq : request.itens()) {
             if (itemReq.quantidade() == null || itemReq.quantidade() <= 0) {
